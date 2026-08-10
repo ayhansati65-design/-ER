@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Neon Catch 3.0</title>
+
+<style>
+*{
+    box-sizing:border-box;
+    user-select:none;
+}
+
+body{
+    margin:0;
+    min-height:100vh;
+    background:radial-gradient(circle at top,#17245c,#050611 60%,#020207);
+    color:white;
+    font-family:Arial,sans-serif;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+}
+
+#app{
+    width:100%;
+    max-width:620px;
+    padding:15px;
+}
+
+.logo{
+    text-align:center;
+    font-size:38px;
+    font-weight:bold;
+    color:#00ffff;
+    text-shadow:0 0 10px #00ffff,0 0 30px #0077ff;
+    margin-bottom:5px;
+}
+
+.subtitle{
+    text-align:center;
+    color:#9ba5cc;
+    margin-bottom:15px;
+}
+
+#hud{
+    display:grid;
+    grid-template-columns:repeat(5,1fr);
+    gap:6px;
+    margin-bottom:10px;
+}
+
+.box{
+    background:#11162d;
+    border:1px solid #2c3970;
+    border-radius:10px;
+    padding:7px 3px;
+    text-align:center;
+}
+
+.label{
+    display:block;
+    color:#8993bd;
+    font-size:10px;
+}
+
+.value{
+    font-size:17px;
+    font-weight:bold;
+}
+
+#game{
+    position:relative;
+    width:100%;
+    aspect-ratio:1/1;
+    overflow:hidden;
+    border:2px solid #00ffff;
+    border-radius:20px;
+    background:
+        linear-gradient(#ffffff06 1px,transparent 1px),
+        linear-gradient(90deg,#ffffff06 1px,transparent 1px),
+        radial-gradient(circle,#15244b,#060815 75%);
+    background-size:25px 25px,25px 25px,100% 100%;
+    box-shadow:0 0 25px #00ffff55,inset 0 0 60px #000;
+}
+
+#target{
+    position:absolute;
+    width:58px;
+    height:58px;
+    border-radius:50%;
+    cursor:pointer;
+    border:3px solid white;
+    background:radial-gradient(circle at 35% 30%,#fff,#00ffff 25%,#0077ff 65%,#081b7a);
+    box-shadow:0 0 10px white,0 0 25px #00ffff,0 0 50px #0088ff;
+    transition:left .1s,top .1s,transform .08s;
+    z-index:3;
+}
+
+#target:active{
+    transform:scale(.7);
+}
+
+.particle{
+    position:absolute;
+    width:8px;
+    height:8px;
+    border-radius:50%;
+    pointer-events:none;
+    animation:explode .5s forwards;
+    z-index:5;
+}
+
+@keyframes explode{
+    from{
+        opacity:1;
+        transform:translate(0,0) scale(1);
+    }
+    to{
+        opacity:0;
+        transform:translate(var(--x),var(--y)) scale(.1);
+    }
+}
+
+#screen{
+    position:absolute;
+    inset:0;
+    z-index:10;
+    background:#03040ddd;
+    backdrop-filter:blur(6px);
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    text-align:center;
+    padding:25px;
+}
+
+#screen h2{
+    color:#00ffff;
+    font-size:36px;
+    text-shadow:0 0 20px #00ffff;
+    margin:0 0 10px;
+}
+
+#screen p{
+    color:#b8c0e0;
+    line-height:1.6;
+}
+
+button{
+    border:0;
+    padding:13px 25px;
+    margin:6px;
+    border-radius:10px;
+    background:linear-gradient(135deg,#00ffff,#0077ff);
+    color:#001018;
+    font-size:16px;
+    font-weight:bold;
+    cursor:pointer;
+}
+
+button:hover{
+    transform:scale(1.04);
+    box-shadow:0 0 20px #00ffff88;
+}
+
+.secondary{
+    background:#222947;
+    color:white;
+}
+
+#message{
+    text-align:center;
+    min-height:25px;
+    margin:8px;
+    color:#d7ddff;
+    font-weight:bold;
+}
+
+#shop{
+    background:#0c1023;
+    border:1px solid #29345f;
+    border-radius:15px;
+    padding:12px;
+    margin-top:10px;
+}
+
+#shop h3{
+    text-align:center;
+    margin:5px;
+    color:#ffff00;
+}
+
+.shopItems{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:8px;
+}
+
+.item{
+    background:#151a35;
+    border:1px solid #34406d;
+    border-radius:10px;
+    padding:8px;
+    text-align:center;
+}
+
+.color{
+    width:30px;
+    height:30px;
+    border-radius:50%;
+    margin:5px auto;
+}
+
+.item button{
+    font-size:12px;
+    padding:7px 10px;
+}
+
+@media(max-width:500px){
+    .logo{
+        font-size:29px;
+    }
+
+    #hud{
+        grid-template-columns:repeat(3,1fr);
+    }
+
+    .shopItems{
+        grid-template-columns:repeat(2,1fr);
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div id="app">
+
+<div class="logo">⚡ NEON CATCH</div>
+
+<div class="subtitle">
+Refleksini göster!
+</div>
+
+<div id="hud">
+
+<div class="box">
+<span class="label">SKOR</span>
+<span class="value" id="score">0</span>
+</div>
+
+<div class="box">
+<span class="label">SÜRE</span>
+<span class="value" id="time">30</span>
+</div>
+
+<div class="box">
+<span class="label">❤️ CAN</span>
+<span class="value" id="lives">3</span>
+</div>
+
+<div class="box">
+<span class="label">💎 COIN</span>
+<span class="value" id="coins">0</span>
+</div>
+
+<div class="box">
+<span class="label">🏆 REKOR</span>
+<span class="value" id="best">0</span>
+</div>
+
+</div>
+
+<div id="game">
+
+<div id="target"></div>
+
+<div id="screen">
+
+<h2>NEON CATCH</h2>
+
+<p>
+30 saniyede mümkün olduğunca<br>
+çok hedef yakala!
+</p>
+
+<p>
+❤️ 3 can<br>
+🔥 Combo<br>
+💎 Coin kazan
+</p>
+
+<button onclick="startGame()">
+🎮 OYUNA BAŞLA
+</button>
+
+</div>
+
+</div>
+
+<div id="message">
+Hazır mısın?
+</div>
+
+<div id="shop">
+
+<h3>🛒 TEMA MAĞAZASI</h3>
+
+<div class="shopItems">
+
+<div class="item">
+<div class="color" style="background:#00ffff"></div>
+Mavi
+<br>
+<button onclick="buyTheme('blue',0)">
+SEÇ
+</button>
+</div>
+
+<div class="item">
+<div class="color" style="background:#ff1744"></div>
+Kırmızı
+<br>
+<button onclick="buyTheme('red',20)">
+20 💎
+</button>
+</div>
+
+<div class="item">
+<div class="color" style="background:#b400ff"></div>
+Mor
+<br>
+<button onclick="buyTheme('purple',30)">
+30 💎
+</button>
+</div>
+
+<div class="item">
+<div class="color" style="background:#39ff14"></div>
+Yeşil
+<br>
+<button onclick="buyTheme('green',40)">
+40 💎
+</button>
+</div>
+
+</div>
+</div>
+
+</div>
+
+<script>
+
+let score=0;
+let time=30;
+let lives=3;
+let coins=Number(localStorage.getItem("coins")||0);
+let best=Number(localStorage.getItem("best")||0);
+let combo=0;
+let playing=false;
+let timer;
+
+let currentTheme=
+localStorage.getItem("theme")||"blue";
+
+const game=document.getElementById("game");
+const target=document.getElementById("target");
+const screen=document.getElementById("screen");
+const message=document.getElementById("message");
+
+document.getElementById("best").innerText=best;
+document.getElementById("coins").innerText=coins;
+
+function applyTheme(theme){
+
+    currentTheme=theme;
+
+    let colors={
+        blue:["#00ffff","#0077ff"],
+        red:["#ff1744","#ff0055"],
+        purple:["#b400ff","#6500ff"],
+        green:["#39ff14","#00aa44"]
+    };
+
+    let c=colors[theme];
+
+    target.style.background=
+        "radial-gradient(circle at 35% 30%,#fff,"+
+        c[0]+" 25%,"+
+        c[1]+" 65%,#111)";
+
+    target.style.boxShadow=
+        "0 0 10px white,0 0 25px "+c[0]+
+        ",0 0 50px "+c[1];
+}
+
+function moveTarget(){
+
+    if(!playing)return;
+
+    let size=target.offsetWidth;
+
+    let x=Math.random()*(game.clientWidth-size);
+    let y=Math.random()*(game.clientHeight-size);
+
+    target.style.left=x+"px";
+    target.style.top=y+"px";
+}
+
+function particles(){
+
+    let rect=target.getBoundingClientRect();
+    let gameRect=game.getBoundingClientRect();
+
+    let centerX=
+        rect.left-gameRect.left+rect.width/2;
+
+    let centerY=
+        rect.top-gameRect.top+rect.height/2;
+
+    for(let i=0;i<12;i++){
+
+        let p=document.createElement("div");
+
+        p.className="particle";
+
+        p.style.left=centerX+"px";
+        p.style.top=centerY+"px";
+
+        p.style.background=
+            currentTheme==="red"?"#ff1744":
+            currentTheme==="purple"?"#b400ff":
+            currentTheme==="green"?"#39ff14":
+            "#00ffff";
+
+        p.style.setProperty(
+            "--x",
+            (Math.random()*120-60)+"px"
+        );
+
+        p.style.setProperty(
+            "--y",
+            (Math.random()*120-60)+"px"
+        );
+
+        game.appendChild(p);
+
+        setTimeout(()=>p.remove(),500);
+    }
+}
+
+function beep(){
+
+    try{
+
+        let audio=
+            new (window.AudioContext||
+            window.webkitAudioContext)();
+
+        let osc=
+            audio.createOscillator();
+
+        let gain=
+            audio.createGain();
+
+        osc.connect(gain);
+        gain.connect(audio.destination);
+
+        osc.frequency.value=600;
+
+        gain.gain.setValueAtTime(
+            .08,audio.currentTime
+        );
+
+        gain.gain.exponentialRampToValueAtTime(
+            .001,
+            audio.currentTime+.12
+        );
+
+        osc.start();
+
+        osc.stop(audio.currentTime+.12);
+
+    }catch(e){}
+
+}
+
+function startGame(){
+
+    score=0;
+    time=30;
+    lives=3;
+    combo=0;
+    playing=true;
+
+    document.getElementById("score").innerText=score;
+    document.getElementById("time").innerText=time;
+    document.getElementById("lives").innerText=lives;
+    document.getElementById("coins").innerText=coins;
+
+    screen.style.display="none";
+
+    message.innerText="🎯 Hedefleri yakala!";
+
+    applyTheme(currentTheme);
+    moveTarget();
+
+    clearInterval(timer);
+
+    timer=setInterval(()=>{
+
+        time--;
+
+        document.getElementById("time").innerText=time;
+
+        if(time<=0){
+            endGame();
+        }
+
+    },1000);
+}
+
+target.onclick=function(){
+
+    if(!playing)return;
+
+    score++;
+    combo++;
+    coins++;
+
+    if(combo%5===0){
+
+        score+=2;
+        coins+=2;
+
+        message.innerText=
+            "🔥 "+combo+" COMBO! +BONUS";
+
+    }else{
+
+        message.innerText=
+            "🎯 Güzel!";
+
+    }
+
+    particles();
+    beep();
+
+    document.getElementById("score").innerText=score;
+    document.getElementById("coins").innerText=coins;
+
+    localStorage.setItem("coins",coins);
+
+    moveTarget();
+};
+
+function endGame(){
+
+    playing=false;
+
+    clearInterval(timer);
+
+    if(score>best){
+
+        best=score;
+
+        localStorage.setItem("best",best);
+
+        document.getElementById("best").innerText=best;
+
+        screen.innerHTML=`
+
+        <h2>🏆 YENİ REKOR!</h2>
+
+        <p>
+        Skor: <strong>${score}</strong><br>
+        💎 Coin: <strong>${coins}</strong>
+        </p>
+
+        <button onclick="startGame()">
+        🔄 TEKRAR OYNA
+        </button>
+
+        `;
+
+    }else{
+
+        screen.innerHTML=`
+
+        <h2>⏰ OYUN BİTTİ</h2>
+
+        <p>
+        Skor: <strong>${score}</strong><br>
+        💎 Coin: <strong>${coins}</strong><br>
+        🏆 Rekor: <strong>${best}</strong>
+        </p>
+
+        <button onclick="startGame()">
+        🔄 TEKRAR OYNA
+        </button>
+
+        `;
+
+    }
+
+    screen.style.display="flex";
+}
+
+function buyTheme(theme,price){
+
+    if(theme==="blue"){
+
+        currentTheme="blue";
+
+        localStorage.setItem("theme","blue");
+
+        applyTheme("blue");
+
+        message.innerText=
+            "🔵 Mavi tema seçildi!";
+
+        return;
+    }
+
+    let owned=
+        localStorage.getItem("theme_"+theme);
+
+    if(owned==="yes"){
+
+        currentTheme=theme;
+
+        localStorage.setItem("theme",theme);
+
+        applyTheme(theme);
+
+        message.innerText=
+            "🎨 Tema seçildi!";
+
+        return;
+    }
+
+    if(coins<price){
+
+        message.innerText=
+            "❌ Yeterli coin yok!";
+
+        return;
+    }
+
+    coins-=price;
+
+    localStorage.setItem("coins",coins);
+
+    localStorage.setItem(
+        "theme_"+theme,
+        "yes"
+    );
+
+    localStorage.setItem(
+        "theme",
+        theme
+    );
+
+    currentTheme=theme;
+
+    document.getElementById("coins")
+        .innerText=coins;
+
+    applyTheme(theme);
+
+    message.innerText=
+        "🎉 Yeni tema satın alındı!";
+}
+
+applyTheme(currentTheme);
+moveTarget();
+
+</script>
+
+</body>
+</html>
